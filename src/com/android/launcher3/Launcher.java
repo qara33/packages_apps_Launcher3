@@ -154,6 +154,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.core.os.BuildCompat;
 import androidx.window.embedding.RuleController;
 
+import com.android.app.animation.Animations;
 import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.accessibility.LauncherAccessibilityDelegate;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
@@ -1052,6 +1053,11 @@ public class Launcher extends StatefulActivity<LauncherState>
                                         .setPageIndex(getWorkspace().getCurrentPage())).build())
                         .log(getAllAppsEntryEvent().get());
             }
+        }
+        if (ALL_APPS.equals(state) && mPrevLauncherState == NORMAL) {
+            // Don't let the workspace reveal animation fight the all apps transition.
+            Animations.cancelOngoingAnimation(getWorkspace());
+            Animations.cancelOngoingAnimation(getHotseat());
         }
         updateDisallowBack();
     }
