@@ -290,7 +290,7 @@ public interface TaskShortcutFactory {
         private final TaskView mTaskView;
 
         public FloatingSystemShortcut(RecentsViewContainer container, TaskContainer taskContainer) {
-            super(R.drawable.ic_caption_desktop_button_foreground,
+            super(R.drawable.picture_in_picture_mobile_24px,
                     R.string.recent_task_option_freeform,
                     container, taskContainer.getItemInfo(), taskContainer.getTaskView());
             mTaskView = taskContainer.getTaskView();
