@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 LOS+ Community Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Freeform gesture -->
+    <string name="freeform_gesture_title">Swipe up for freeform</string>
+    <string name="freeform_gesture_summary">Swipe up from an app and release near the top to launch it in a floating window</string>
+    <string name="freeform_gesture_progress_title">Freeform swipe threshold</string>
+    <string name="freeform_gesture_progress_summary">Lower values trigger freeform earlier, higher values require swiping higher</string>
+    <string name="freeform_gesture_threshold_reached">Release to launch floating window</string>
+</resources>

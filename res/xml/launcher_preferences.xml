@@ -104,4 +104,21 @@
         android:key="pref_trust_apps"
         android:title="@string/trust_apps_manager_name" />
 
+    <SwitchPreferenceCompat
+        android:key="pref_start_freeform_by_gesture"
+        android:title="@string/freeform_gesture_title"
+        android:summary="@string/freeform_gesture_summary"
+        android:defaultValue="false"
+        android:persistent="true" />
+
+    <androidx.preference.SeekBarPreference
+        android:key="pref_start_freeform_progress"
+        android:title="@string/freeform_gesture_progress_title"
+        android:summary="@string/freeform_gesture_progress_summary"
+        android:defaultValue="20"
+        android:min="10"
+        android:max="50"
+        android:dependency="pref_start_freeform_by_gesture"
+        launcher:showSeekBarValue="true" />
+
 </androidx.preference.PreferenceScreen>

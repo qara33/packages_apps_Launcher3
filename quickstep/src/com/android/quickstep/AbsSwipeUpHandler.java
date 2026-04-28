@@ -75,6 +75,7 @@ import android.animation.AnimatorSet;
 import android.animation.ValueAnimator;
 import android.app.ActivityManager;
 import android.app.TaskInfo;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Resources;
@@ -116,6 +117,7 @@ import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Flags;
 import com.android.launcher3.LifecycleTracker;
 import com.android.launcher3.QuickstepTransitionManager;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.anim.AnimationSuccessListener;
@@ -727,6 +729,7 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private void onLauncherPresentAndGestureStarted() {
+        stopFreeformVibration();
         // Re-setup the recents UI when gesture starts, as the state could have been changed during
         // that time by a previous window transition.
         setupRecentsViewUi();
@@ -1070,6 +1073,7 @@ public abstract class AbsSwipeUpHandler<
                         UI_STATE_FULLSCREEN_TASK, centermostTaskFlags);
             }
         }
+        updateFreeformGestureHaptic(windowProgress);
     }
 
     @Override
@@ -1302,6 +1306,11 @@ public abstract class AbsSwipeUpHandler<
      */
     @VisibleForTesting
     protected void onCalculateEndTarget() {
+        if (maybeStartFreeformFromHomeGesture()) {
+            mGestureState.setEndTarget(HOME);
+            mAnimationFactory.setEndTarget(HOME);
+        }
+
         final GestureEndTarget endTarget = mGestureState.getEndTarget();
 
         switch (endTarget) {
@@ -2431,6 +2440,7 @@ public abstract class AbsSwipeUpHandler<
         if (mContainer != null) {
             mContainer.removeEventCallback(EVENT_DESTROYED, mLauncherOnDestroyCallback);
         }
+        stopFreeformVibration();
     }
 
     /**
@@ -2441,6 +2451,7 @@ public abstract class AbsSwipeUpHandler<
         ActiveGestureProtoLogProxy.logAbsSwipeUpHandlerCancelCurrentAnimation();
         mAnimationCanceled = true;
         mCurrentShift.cancelAnimation();
+        stopFreeformVibration();
 
         // Cleanup when switching handlers
         mInputConsumerProxy.unregisterOnTouchDownCallback();
@@ -2691,6 +2702,87 @@ public abstract class AbsSwipeUpHandler<
     private static boolean isNotInRecents(RemoteAnimationTarget app) {
         return app.isNotInRecents
                 || app.windowConfiguration.getActivityType() == ACTIVITY_TYPE_HOME;
+    }
+
+    private boolean isFreeformGestureEnabled() {
+        return LauncherPrefs.FREEFORM_GESTURE.get(mContext);
+    }
+
+    private float getFreeformGestureThreshold() {
+        int progress = LauncherPrefs.FREEFORM_GESTURE_PROGRESS.get(mContext);
+        return Utilities.boundToRange(progress / 10f, 1f, 5f);
+    }
+
+    private boolean mIsFreeformVibrating = false;
+    private android.os.VibrationEffect mFreeformVibrationEffect;
+
+    private void startFreeformVibration() {
+        if (!mIsFreeformVibrating) {
+            if (mFreeformVibrationEffect == null) {
+                mFreeformVibrationEffect = android.os.VibrationEffect.createWaveform(
+                        new long[]{0, 10, 50}, new int[]{0, 50, 0}, 0);
+            }
+            android.os.Vibrator vibrator = mContext.getSystemService(android.os.Vibrator.class);
+            if (vibrator != null && vibrator.hasVibrator()) {
+                vibrator.vibrate(mFreeformVibrationEffect);
+            }
+            android.widget.Toast.makeText(mContext, R.string.freeform_gesture_threshold_reached,
+                    android.widget.Toast.LENGTH_SHORT).show();
+            mIsFreeformVibrating = true;
+        }
+    }
+
+    private void stopFreeformVibration() {
+        if (mIsFreeformVibrating) {
+            android.os.Vibrator vibrator = mContext.getSystemService(android.os.Vibrator.class);
+            if (vibrator != null) {
+                vibrator.cancel();
+            }
+            mIsFreeformVibrating = false;
+        }
+    }
+
+    private void updateFreeformGestureHaptic(float windowProgress) {
+        if (!isFreeformGestureEnabled()) {
+            return;
+        }
+        if (windowProgress >= getFreeformGestureThreshold()) {
+            if (!mIsFreeformVibrating) {
+                startFreeformVibration();
+            }
+        } else {
+            if (mIsFreeformVibrating) {
+                stopFreeformVibration();
+            }
+        }
+    }
+
+    private boolean maybeStartFreeformFromHomeGesture() {
+        if (!isFreeformGestureEnabled() || getCurrentShiftValue() < getFreeformGestureThreshold()) {
+            return false;
+        }
+        TaskInfo runningTask = getRunningTaskInfo();
+        if (runningTask == null || runningTask.taskId == -1) {
+            return false;
+        }
+        startFreeformByLmoBroadcast(runningTask);
+        return true;
+    }
+
+    @Nullable
+    private TaskInfo getRunningTaskInfo() {
+        TopTaskTracker.CachedTaskInfo runningTask = mGestureState.getRunningTask();
+        return runningTask == null ? null : runningTask.getLegacyBaseTask();
+    }
+
+    private void startFreeformByLmoBroadcast(@NonNull TaskInfo taskInfo) {
+        ComponentName topActivity = taskInfo.topActivity != null
+                ? taskInfo.topActivity
+                : taskInfo.baseActivity;
+        if (topActivity == null) {
+            return;
+        }
+        Utilities.startLmoFreeform(mContext, topActivity, taskInfo.userId, taskInfo.taskId);
     }
 
     protected void performHapticFeedback() {
