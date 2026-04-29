@@ -968,6 +968,9 @@ public final class Utilities {
 
     public static void startLmoFreeform(Context context, ComponentName activity,
             int userId, int taskId) {
+        if (context == null || activity == null) {
+            return;
+        }
         final Intent intent = new Intent(FREEFORM_INTENT)
                 .setPackage(FREEFORM_PACKAGE)
                 .putExtra("packageName", activity.getPackageName())

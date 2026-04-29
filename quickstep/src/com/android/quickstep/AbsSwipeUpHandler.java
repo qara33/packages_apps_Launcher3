@@ -2714,16 +2714,22 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private boolean mIsFreeformVibrating = false;
+    private int mFreeformVibrateTicks = 0;
+    private static final int MAX_FREEFORM_VIBRATE_TICKS = 60; // 3s safety cap
 
     private final Runnable mFreeformVibrateRunnable = new Runnable() {
         @Override
         public void run() {
-            if (mIsFreeformVibrating) {
+            if (mIsFreeformVibrating && mFreeformVibrateTicks < MAX_FREEFORM_VIBRATE_TICKS) {
+                mFreeformVibrateTicks++;
                 VibratorWrapper.INSTANCE.get(mContext).vibrate(
                         android.os.VibrationEffect.createPredefined(
                                 android.os.VibrationEffect.EFFECT_TICK));
                 com.android.launcher3.util.Executors.MAIN_EXECUTOR.getHandler()
                         .postDelayed(this, 50);
+            } else {
+                mIsFreeformVibrating = false;
+                mFreeformVibrateTicks = 0;
             }
         }
     };
@@ -2731,9 +2737,11 @@ public abstract class AbsSwipeUpHandler<
     private void startFreeformVibration() {
         if (!mIsFreeformVibrating) {
             mIsFreeformVibrating = true;
+            mFreeformVibrateTicks = 0;
             android.widget.Toast.makeText(mContext, R.string.freeform_gesture_threshold_reached,
                     android.widget.Toast.LENGTH_SHORT).show();
             mFreeformVibrateRunnable.run();
+            animateFreeformScale(true);
         }
     }
 
@@ -2742,7 +2750,50 @@ public abstract class AbsSwipeUpHandler<
             mIsFreeformVibrating = false;
             com.android.launcher3.util.Executors.MAIN_EXECUTOR.getHandler()
                     .removeCallbacks(mFreeformVibrateRunnable);
+            animateFreeformScale(false);
         }
+    }
+
+    private ValueAnimator mFreeformScaleAnimator;
+    private final Matrix mFreeformScaleMatrix = new Matrix();
+    private float mCurrentFreeformScale = 1f;
+
+    private void animateFreeformScale(boolean isScalingDown) {
+        if (mFreeformScaleAnimator != null) {
+            mFreeformScaleAnimator.cancel();
+        }
+        float targetScale = isScalingDown ? 0.95f : 1f;
+        mFreeformScaleAnimator = ValueAnimator.ofFloat(mCurrentFreeformScale, targetScale);
+        mFreeformScaleAnimator.setDuration(150);
+        mFreeformScaleAnimator.setInterpolator(DECELERATE);
+        mFreeformScaleAnimator.addUpdateListener(animation -> {
+            if (mDp == null) {
+                return;
+            }
+            mCurrentFreeformScale = (float) animation.getAnimatedValue();
+            float pivotX = mDp.getDeviceProperties().getWidthPx() / 2f;
+            float pivotY = mDp.getDeviceProperties().getHeightPx() / 2f;
+            mFreeformScaleMatrix.setScale(mCurrentFreeformScale, mCurrentFreeformScale,
+                    pivotX, pivotY);
+
+            float radiusProgress = (1f - mCurrentFreeformScale) / 0.05f;
+            float maxRadius = com.android.quickstep.util.TaskCornerRadius.get(mContext);
+            float radius = radiusProgress * maxRadius;
+
+            if (mRemoteTargetHandles != null) {
+                for (RemoteTargetGluer.RemoteTargetHandle handle : mRemoteTargetHandles) {
+                    com.android.quickstep.util.TaskViewSimulator tvs =
+                            handle.getTaskViewSimulator();
+                    com.android.quickstep.util.TransformParams params =
+                            handle.getTransformParams();
+                    tvs.setTaskRectTransform(
+                            mCurrentFreeformScale == 1f ? null : mFreeformScaleMatrix);
+                    params.setCornerRadius(radius <= 0f ? -1f : radius);
+                    tvs.apply(params);
+                }
+            }
+        });
+        mFreeformScaleAnimator.start();
     }
 
     private void updateFreeformGestureHaptic(float windowProgress) {
