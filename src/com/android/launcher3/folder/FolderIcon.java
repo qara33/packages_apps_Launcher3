@@ -658,15 +658,18 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        boolean shouldShowLabel = mFolderName.shouldShowLabel();
         boolean shouldCenterIcon = mActivity.getDeviceProfile().getWorkspaceProfile()
                 .getIconCenterVertically();
-        if (shouldCenterIcon) {
+        if (shouldCenterIcon || !shouldShowLabel) {
             int iconSize = mActivity.getDeviceProfile().getWorkspaceProfile().getIconSizePx();
             Paint.FontMetrics fm = mFolderName.getPaint().getFontMetrics();
-            int cellHeightPx = iconSize + mFolderName.getCompoundDrawablePadding()
-                    + (int) Math.ceil(fm.bottom - fm.top);
-            setPadding(getPaddingLeft(), (MeasureSpec.getSize(heightMeasureSpec)
-                    - cellHeightPx) / 2, getPaddingRight(), getPaddingBottom());
+            int textHeight = shouldShowLabel ? (int) Math.ceil(fm.bottom - fm.top) : 0;
+            int drawablePadding = shouldShowLabel ? mFolderName.getCompoundDrawablePadding() : 0;
+            int cellHeightPx = iconSize + drawablePadding + textHeight;
+            int topPadding = Math.max(0, (MeasureSpec.getSize(heightMeasureSpec)
+                    - cellHeightPx) / 2);
+            setPadding(getPaddingLeft(), topPadding, getPaddingRight(), getPaddingBottom());
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
