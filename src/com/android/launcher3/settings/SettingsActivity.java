@@ -49,6 +49,7 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
 import androidx.preference.Preference;
+import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceFragmentCompat.OnPreferenceStartFragmentCallback;
 import androidx.preference.PreferenceFragmentCompat.OnPreferenceStartScreenCallback;
@@ -245,12 +246,7 @@ public class SettingsActivity extends FragmentActivity
             setPreferencesFromResource(R.xml.launcher_preferences, rootKey);
 
             PreferenceScreen screen = getPreferenceScreen();
-            for (int i = screen.getPreferenceCount() - 1; i >= 0; i--) {
-                Preference preference = screen.getPreference(i);
-                if (!initPreference(preference)) {
-                    screen.removePreference(preference);
-                }
-            }
+            initPreferenceGroup(screen);
 
             // If the target preference is not in the current preference screen, find the parent
             // preference screen that contains the target preference and set it as the preference
@@ -273,10 +269,28 @@ public class SettingsActivity extends FragmentActivity
             }
         }
 
+        private void initPreferenceGroup(PreferenceGroup group) {
+            for (int i = group.getPreferenceCount() - 1; i >= 0; i--) {
+                Preference preference = group.getPreference(i);
+                if (preference instanceof PreferenceCategory category) {
+                    initPreferenceGroup(category);
+                    if (category.getPreferenceCount() == 0) {
+                        group.removePreference(category);
+                    }
+                } else if (!initPreference(preference)) {
+                    group.removePreference(preference);
+                }
+            }
+        }
+
         private boolean isKeyInPreferenceGroup(String targetKey, PreferenceGroup parent) {
             for (int i = 0; i < parent.getPreferenceCount(); i++) {
                 Preference pref = parent.getPreference(i);
                 if (pref.getKey() != null && pref.getKey().equals(targetKey)) {
+                    return true;
+                }
+                if (pref instanceof PreferenceCategory category
+                        && isKeyInPreferenceGroup(targetKey, category)) {
                     return true;
                 }
             }
