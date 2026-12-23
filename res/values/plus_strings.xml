@@ -27,4 +27,8 @@
     <string name="recents_screenshot_summary">Show screenshot action in overview</string>
     <string name="recents_scroll_vibrate_title">Scroll vibration</string>
     <string name="recents_scroll_vibrate_summary">Haptic tick when scrolling between recents cards</string>
+
+    <!-- Force stop / kill app -->
+    <string name="recent_task_option_kill_app">Force stop</string>
+    <string name="recents_app_killed">App force stopped</string>
 </resources>
