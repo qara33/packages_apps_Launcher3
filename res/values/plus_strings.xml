@@ -13,9 +13,13 @@
 
     <!-- Settings categories -->
     <string name="home_category_title">Home screen</string>
+    <string name="home_category_summary">Layout lock, double tap to sleep, search bar, and feed</string>
     <string name="icons_category_title">Icons</string>
+    <string name="icons_category_summary">Notification dots, labels, and themed icons</string>
     <string name="app_drawer_category_title">App drawer</string>
+    <string name="app_drawer_category_summary">Keyboard auto-open and suggestions</string>
     <string name="recents_privacy_category_title">Recents &amp; privacy</string>
+    <string name="recents_privacy_category_summary">Memory info, overview actions, gestures, and hidden apps</string>
 
     <!-- Recents memory info -->
     <string name="meminfo_text">%1$s available | %2$s</string>

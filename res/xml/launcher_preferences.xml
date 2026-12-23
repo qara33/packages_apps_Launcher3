@@ -18,9 +18,10 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:launcher="http://schemas.android.com/apk/res-auto">
 
-    <PreferenceCategory
+    <androidx.preference.PreferenceScreen
         android:key="home_category"
-        android:title="@string/home_category_title">
+        android:title="@string/home_category_title"
+        android:summary="@string/home_category_summary">
 
         <SwitchPreferenceCompat
             android:defaultValue="false"
@@ -63,11 +64,12 @@
             android:summary="@string/pref_show_google_now_summary"
             android:title="@string/title_show_google_app" />
 
-    </PreferenceCategory>
+    </androidx.preference.PreferenceScreen>
 
-    <PreferenceCategory
+    <androidx.preference.PreferenceScreen
         android:key="icons_category"
-        android:title="@string/icons_category_title">
+        android:title="@string/icons_category_title"
+        android:summary="@string/icons_category_summary">
 
         <com.android.launcher3.settings.NotificationDotsPreference
             android:key="pref_icon_badging"
@@ -94,11 +96,12 @@
             android:defaultValue="false"
             android:persistent="true" />
 
-    </PreferenceCategory>
+    </androidx.preference.PreferenceScreen>
 
-    <PreferenceCategory
+    <androidx.preference.PreferenceScreen
         android:key="app_drawer_category"
-        android:title="@string/app_drawer_category_title">
+        android:title="@string/app_drawer_category_title"
+        android:summary="@string/app_drawer_category_summary">
 
         <SwitchPreferenceCompat
             android:key="pref_drawer_open_keyboard"
@@ -116,11 +119,12 @@
             <intent android:action="android.settings.ACTION_CONTENT_SUGGESTIONS_SETTINGS" />
         </androidx.preference.PreferenceScreen>
 
-    </PreferenceCategory>
+    </androidx.preference.PreferenceScreen>
 
-    <PreferenceCategory
+    <androidx.preference.PreferenceScreen
         android:key="recents_privacy_category"
-        android:title="@string/recents_privacy_category_title">
+        android:title="@string/recents_privacy_category_title"
+        android:summary="@string/recents_privacy_category_summary">
 
         <SwitchPreferenceCompat
             android:key="pref_start_freeform_by_gesture"
@@ -172,6 +176,6 @@
             android:defaultValue="true"
             android:persistent="true" />
 
-    </PreferenceCategory>
+    </androidx.preference.PreferenceScreen>
 
 </androidx.preference.PreferenceScreen>
