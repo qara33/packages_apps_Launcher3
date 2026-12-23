@@ -11,18 +11,24 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SYSTEM_SHORTCUT_WIDGETS_TAP;
 import static com.android.launcher3.testing.shared.ResourceUtils.INVALID_RESOURCE_HANDLE;
 
+import android.app.ActivityManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.LauncherApps;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.content.pm.ShortcutInfo;
 import android.graphics.Rect;
 import android.os.Process;
+import android.os.RemoteException;
 import android.os.UserHandle;
 import android.util.Log;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -643,6 +649,62 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
             } else {
                 Log.w(TAG, "unable to bubble, no intent: " + mItemInfo);
             }
+        }
+    }
+
+    public static final Factory<ActivityContext> KILL_APP = (activity, itemInfo, originalView) -> {
+        ComponentName cn = itemInfo.getTargetComponent();
+        if (cn == null) {
+            return null;
+        }
+        String pkg = cn.getPackageName();
+        if (pkg == null || pkg.equals(activity.asContext().getPackageName())
+                || "android".equals(pkg) || "com.android.systemui".equals(pkg)) {
+            return null;
+        }
+        try {
+            LauncherApps launcherApps = activity.asContext().getSystemService(LauncherApps.class);
+            if (launcherApps == null) {
+                return null;
+            }
+            UserHandle user = itemInfo.user != null ? itemInfo.user : Process.myUserHandle();
+            ApplicationInfo ai = launcherApps.getApplicationInfo(pkg, 0, user);
+            if (ai == null
+                    || (ai.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_PERSISTENT)) != 0) {
+                return null;
+            }
+        } catch (PackageManager.NameNotFoundException ignored) {
+            return null;
+        }
+        return new KillApp(activity, itemInfo, originalView, pkg);
+    };
+
+    public static class KillApp extends SystemShortcut<ActivityContext> {
+        private final String mPackageName;
+
+        public KillApp(ActivityContext target, ItemInfo itemInfo, View originalView,
+                String packageName) {
+            super(R.drawable.ic_kill_app, R.string.recent_task_option_kill_app,
+                    target, itemInfo, originalView);
+            mPackageName = packageName;
+        }
+
+        @Override
+        public void onClick(View view) {
+            final Context appContext = view.getContext().getApplicationContext();
+            final int userId = mItemInfo.user != null
+                    ? mItemInfo.user.getIdentifier() : UserHandle.myUserId();
+            dismissTaskMenuView();
+            com.android.launcher3.util.Executors.MODEL_EXECUTOR.execute(() -> {
+                try {
+                    ActivityManager.getService().forceStopPackage(mPackageName, userId);
+                    com.android.launcher3.util.Executors.MAIN_EXECUTOR.execute(() ->
+                            Toast.makeText(appContext, R.string.recents_app_killed,
+                                    Toast.LENGTH_SHORT).show());
+                } catch (RemoteException | SecurityException e) {
+                    Log.w(TAG, "Failed to force stop " + mPackageName, e);
+                }
+            });
         }
     }
 

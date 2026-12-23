@@ -16,10 +16,20 @@
 
 package com.android.quickstep
 
+import android.app.ActivityManager
+import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import android.os.RemoteException
+import android.os.UserHandle
+import android.util.Log
 import android.view.View
+import android.widget.Toast
 import com.android.launcher3.R
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent
 import com.android.launcher3.popup.SystemShortcut
+import com.android.launcher3.util.Executors.MAIN_EXECUTOR
+import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 import com.android.launcher3.views.ActivityContext
 import com.android.quickstep.views.DesktopTaskView
 import com.android.quickstep.views.GroupedTaskView
@@ -66,6 +76,44 @@ interface TaskViewShortFactory {
         }
     }
 
+    class KillTaskSystemShortcut(
+        iconResId: Int,
+        textResId: Int,
+        container: RecentsViewContainer,
+        private val taskView: TaskView,
+        private val packageName: String,
+    ) :
+        SystemShortcut<ActivityContext>(
+            iconResId,
+            textResId,
+            container,
+            taskView.itemInfo,
+            taskView,
+        ) {
+        override fun onClick(view: View) {
+            val recentsView = taskView.recentsView
+            val appContext = mTarget.asContext().applicationContext
+            val userId = taskView.itemInfo.user?.identifier ?: UserHandle.myUserId()
+            dismissTaskMenuView()
+            recentsView?.dismissTaskView(taskView, /* removeTask= */ true)
+            MODEL_EXECUTOR.execute {
+                try {
+                    ActivityManager.getService().forceStopPackage(packageName, userId)
+                    MAIN_EXECUTOR.execute {
+                        Toast.makeText(appContext, R.string.recents_app_killed, Toast.LENGTH_SHORT)
+                            .show()
+                    }
+                } catch (e: Exception) {
+                    if (e is RemoteException || e is SecurityException) {
+                        Log.w("KillTaskShortcut", "Failed to force stop $packageName", e)
+                    } else {
+                        throw e
+                    }
+                }
+            }
+        }
+    }
+
     companion object {
         /** Returns menu options associated with TaskView. */
         fun getEnabledShortcuts(taskView: TaskView) =
@@ -100,6 +148,43 @@ interface TaskViewShortFactory {
                 override fun showForDesktopTask() = true
             }
 
-        private val TASK_VIEW_MENU_OPTIONS: Array<TaskViewShortFactory> = arrayOf(REMOVE_TASK)
+        private val KILL_TASK: TaskViewShortFactory =
+            object : TaskViewShortFactory {
+                override fun getShortcuts(
+                    container: RecentsViewContainer,
+                    taskView: TaskView,
+                ): List<SystemShortcut<ActivityContext>> {
+                    val pkg = taskView.itemInfo.targetComponent?.packageName ?: return emptyList()
+                    val ctx = container.asContext()
+                    if (pkg == ctx.packageName || pkg == "android" || pkg == "com.android.systemui") {
+                        return emptyList()
+                    }
+                    val launcherApps = ctx.getSystemService(LauncherApps::class.java) ?: return emptyList()
+                    val user = taskView.itemInfo.user ?: UserHandle.of(UserHandle.myUserId())
+                    val ai =
+                        try {
+                            launcherApps.getApplicationInfo(pkg, 0, user)
+                        } catch (_: PackageManager.NameNotFoundException) {
+                            return emptyList()
+                        } ?: return emptyList()
+                    if (
+                        (ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_PERSISTENT)) != 0
+                    ) {
+                        return emptyList()
+                    }
+                    return listOf(
+                        KillTaskSystemShortcut(
+                            R.drawable.ic_kill_app,
+                            R.string.recent_task_option_kill_app,
+                            container,
+                            taskView,
+                            pkg,
+                        )
+                    )
+                }
+            }
+
+        private val TASK_VIEW_MENU_OPTIONS: Array<TaskViewShortFactory> =
+            arrayOf(REMOVE_TASK, KILL_TASK)
     }
 }
