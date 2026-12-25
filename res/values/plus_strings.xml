@@ -16,4 +16,11 @@
     <string name="icons_category_title">Icons</string>
     <string name="app_drawer_category_title">App drawer</string>
     <string name="recents_privacy_category_title">Recents &amp; privacy</string>
+
+    <!-- Recents memory info -->
+    <string name="meminfo_text">%1$s available | %2$s</string>
+    <string name="recents_meminfo_title">Memory info</string>
+    <string name="recents_meminfo_summary">Show available RAM in overview</string>
+    <string name="recents_meminfo_zram_title">Include ZRAM</string>
+    <string name="recents_meminfo_zram_summary">Add swap/ZRAM size to total memory display</string>
 </resources>

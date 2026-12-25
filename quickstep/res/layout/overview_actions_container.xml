@@ -23,6 +23,18 @@
     android:theme="?attr/overviewActionsContainerStyle"
     tools:ignore="ButtonStyle">
 
+    <com.android.quickstep.views.MemInfoView
+        android:id="@+id/meminfo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="@dimen/overview_actions_height"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="4dp"
+        android:textColor="@color/overview_button"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/action_buttons"
         android:layout_width="wrap_content"
