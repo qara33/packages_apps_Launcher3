@@ -143,6 +143,21 @@
             android:key="pref_trust_apps"
             android:title="@string/trust_apps_manager_name" />
 
+        <SwitchPreferenceCompat
+            android:key="pref_recents_meminfo"
+            android:title="@string/recents_meminfo_title"
+            android:summary="@string/recents_meminfo_summary"
+            android:defaultValue="true"
+            android:persistent="true" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_recents_meminfo_zram"
+            android:title="@string/recents_meminfo_zram_title"
+            android:summary="@string/recents_meminfo_zram_summary"
+            android:defaultValue="false"
+            android:dependency="pref_recents_meminfo"
+            android:persistent="true" />
+
     </PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

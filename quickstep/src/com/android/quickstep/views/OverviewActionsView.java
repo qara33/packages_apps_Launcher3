@@ -136,15 +136,18 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     private final AnimatedFloat[] mAlphaProperties = new AnimatedFloat[NUM_ALPHAS];
 
     /** Holds MultiValueAlpha values for all actions bars */
-    private final MultiValueAlpha[] mMultiValueAlphas = new MultiValueAlpha[2];
+    private final MultiValueAlpha[] mMultiValueAlphas = new MultiValueAlpha[3];
     /** Index used for single-task actions in the mMultiValueAlphas array */
     private static final int ACTIONS_ALPHAS = 0;
     /** Index used for grouped-task actions in the mMultiValueAlphas array */
     private static final int GROUP_ACTIONS_ALPHAS = 1;
+    /** Index used for overview memory info text in the mMultiValueAlphas array */
+    private static final int MEMINFO_ALPHAS = 2;
 
     /** Container for the action buttons below a focused, non-split Overview tile. */
     protected LinearLayout mActionButtons;
     private Button mSplitButton;
+    private @Nullable View mMemInfoView;
     /**
      * The "save app pair" button. Currently this is the only button that is not contained in
      * mActionButtons, since it is the sole button that appears for a grouped task.
@@ -189,19 +192,29 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // Currently, the only grouped task action is "save app pairs".
         mActionButtons = findViewById(R.id.action_buttons);
         mSaveAppPairButton = findViewById(R.id.action_save_app_pair);
+        mMemInfoView = findViewById(R.id.meminfo);
         TypefaceUtils.setTypeface(mSaveAppPairButton, FontFamily.GSF_LABEL_LARGE);
         // Initialize a list to hold alphas for mActionButtons and any group action buttons.
         mMultiValueAlphas[ACTIONS_ALPHAS] = new MultiValueAlpha(mActionButtons, NUM_ALPHAS);
         mMultiValueAlphas[GROUP_ACTIONS_ALPHAS] =
                 new MultiValueAlpha(mSaveAppPairButton, NUM_ALPHAS);
-        Arrays.stream(mMultiValueAlphas).forEach(a -> a.setUpdateVisibility(true));
+        if (mMemInfoView != null) {
+            mMultiValueAlphas[MEMINFO_ALPHAS] = new MultiValueAlpha(mMemInfoView, NUM_ALPHAS);
+        }
+        Arrays.stream(mMultiValueAlphas).forEach(a -> {
+            if (a != null) {
+                a.setUpdateVisibility(true);
+            }
+        });
         // To control alpha simultaneously on mActionButtons and any group action buttons, we set up
         // an AnimatedFloat for each alpha property.
         for (int i = 0; i < NUM_ALPHAS; i++) {
             final int index = i;
             mAlphaProperties[index] = new AnimatedFloat(() -> {
                 for (MultiValueAlpha multiValueAlpha : mMultiValueAlphas) {
-                    multiValueAlpha.get(index).setValue(mAlphaProperties[index].value);
+                    if (multiValueAlpha != null) {
+                        multiValueAlpha.get(index).setValue(mAlphaProperties[index].value);
+                    }
                 }
             }, 1f /* initialValue */);
         }
