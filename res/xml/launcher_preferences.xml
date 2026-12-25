@@ -158,6 +158,20 @@
             android:dependency="pref_recents_meminfo"
             android:persistent="true" />
 
+        <SwitchPreferenceCompat
+            android:key="pref_recents_screenshot"
+            android:title="@string/recents_screenshot_title"
+            android:summary="@string/recents_screenshot_summary"
+            android:defaultValue="true"
+            android:persistent="true" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_recents_scroll_vibrate"
+            android:title="@string/recents_scroll_vibrate_title"
+            android:summary="@string/recents_scroll_vibrate_summary"
+            android:defaultValue="true"
+            android:persistent="true" />
+
     </PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

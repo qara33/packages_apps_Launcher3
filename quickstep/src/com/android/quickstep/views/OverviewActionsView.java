@@ -34,6 +34,7 @@ import androidx.annotation.Nullable;
 
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Insettable;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.anim.AnimatedFloat;
 import com.android.launcher3.display.DisplayController;
@@ -147,6 +148,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     /** Container for the action buttons below a focused, non-split Overview tile. */
     protected LinearLayout mActionButtons;
     private Button mSplitButton;
+    private View mScreenshotButton;
     private @Nullable View mMemInfoView;
     /**
      * The "save app pair" button. Currently this is the only button that is not contained in
@@ -222,8 +224,9 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // The screenshot button is implemented as a Button in launcher3 and NexusLauncher, but is
         // an ImageButton in go launcher (does not share a common class with Button). Take care when
         // casting this.
-        View screenshotButton = findViewById(R.id.action_screenshot);
-        screenshotButton.setOnClickListener(this);
+        mScreenshotButton = findViewById(R.id.action_screenshot);
+        mScreenshotButton.setOnClickListener(this);
+        updateScreenshotButtonVisibility();
         mSplitButton = findViewById(R.id.action_split);
         mSplitButton.setOnClickListener(this);
         mSaveAppPairButton.setOnClickListener(this);
@@ -321,7 +324,22 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         updateActionButtonsVisibility();
     }
 
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        updateScreenshotButtonVisibility();
+    }
+
+    private void updateScreenshotButtonVisibility() {
+        if (mScreenshotButton == null) return;
+        int desired = LauncherPrefs.RECENTS_SCREENSHOT.get(getContext()) ? VISIBLE : GONE;
+        if (mScreenshotButton.getVisibility() != desired) {
+            mScreenshotButton.setVisibility(desired);
+        }
+    }
+
     private void updateActionButtonsVisibility() {
+        updateScreenshotButtonVisibility();
         if (mDp == null) {
             return;
         }
