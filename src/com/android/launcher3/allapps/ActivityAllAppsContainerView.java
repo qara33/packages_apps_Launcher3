@@ -35,6 +35,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -74,6 +75,7 @@ import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.Flags;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.InsettableFrameLayout;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
@@ -183,6 +185,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     private float[] mBottomSheetCornerRadii;
     private ScrimView mScrimView;
     private int mHeaderColor;
+    private int mLastDrawerOpacity = -1;
     private int mBottomSheetBackgroundColorBlurFallback;
     private int mBottomSheetBackgroundColorOverBlur;
     private int mTabsProtectionAlpha;
@@ -816,7 +819,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mTabsProtectionAlpha = tabsAlpha;
             invalidateHeader();
         }
-        getSearchView().setBackgroundResource(R.drawable.bg_all_apps_searchbox);
+        int opacity = Utilities.boundToRange(
+                LauncherPrefs.DRAWER_OPACITY.get(getContext()), 0, 100);
+        if (opacity != mLastDrawerOpacity) {
+            mLastDrawerOpacity = opacity;
+            getSearchView().setBackgroundResource(R.drawable.bg_all_apps_searchbox);
+            Drawable searchBg = getSearchView().getBackground();
+            if (searchBg != null) {
+                searchBg.mutate().setAlpha(opacity * 255 / 100);
+            }
+        }
         if (mSearchUiManager.getEditText() == null) {
             return;
         }
@@ -837,9 +849,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     int getBackgroundColor() {
-        return isBackgroundBlurEnabled()
+        int baseColor = isBackgroundBlurEnabled()
                 ? mBottomSheetBackgroundColorOverBlur
                 : mBottomSheetBackgroundColorBlurFallback;
+        int opacity = Utilities.boundToRange(
+                LauncherPrefs.DRAWER_OPACITY.get(getContext()), 0, 100);
+        if (opacity >= 100) {
+            return baseColor;
+        }
+        int scaledAlpha = Color.alpha(baseColor) * opacity / 100;
+        return ColorUtils.setAlphaComponent(baseColor, scaledAlpha);
     }
 
     boolean isBackgroundBlurEnabled() {

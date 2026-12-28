@@ -32,8 +32,10 @@ import android.view.View
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.launcher3.Flags.blurOnMoreSurfaces
 import com.android.launcher3.Launcher
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
+import com.android.launcher3.Utilities
 import com.android.launcher3.dagger.ActivityContextSingleton
 import com.android.launcher3.folder.Folder
 import com.android.launcher3.graphics.PathWrapper
@@ -65,15 +67,40 @@ constructor(
     private val workspaceBlurRenderNode = RenderNode("workspaceBlur")
     private val workspaceBlurRenderNodeOutline = Outline()
     private val bounds = Rect()
-    private val folderBlurDrawable: BackgroundBlurDrawable? by lazy {
-        if (!isBlurEnabled()) null
-        else
-            activityContext.dragLayer.getViewRootImpl()
-                .createBackgroundBlurDrawable()?.apply {
-                    setBlurRadius(folderBlurRadius.toInt())
-                    setVisible(false, false)
-                }
+    private var lastFolderBlurRadius: Float = Float.NaN
+    private var cachedFolderBlurEffect: RenderEffect? = null
+
+    private fun effectiveFolderBlurRadius(): Float {
+        val customPx = LauncherPrefs.DRAWER_BLUR_RADIUS.get(context)
+        return if (customPx > 0) {
+            customPx.coerceAtMost(MAX_CUSTOM_BLUR_RADIUS_PX).toFloat()
+        } else {
+            folderBlurRadius
+        }
     }
+
+    private fun effectivePopupBlurRadius(): Int {
+        val customPx = LauncherPrefs.DRAWER_BLUR_RADIUS.get(context)
+        return if (customPx > 0) {
+            customPx.coerceAtMost(MAX_CUSTOM_BLUR_RADIUS_PX)
+        } else {
+            popupBlurRadius
+        }
+    }
+
+    private var cachedFolderBlurDrawable: BackgroundBlurDrawable? = null
+
+    private val folderBlurDrawable: BackgroundBlurDrawable?
+        get() {
+            if (!isBlurEnabled()) return null
+            cachedFolderBlurDrawable?.let { return it }
+            return activityContext.dragLayer.getViewRootImpl()
+                ?.createBackgroundBlurDrawable()?.apply {
+                    setBlurRadius(effectiveFolderBlurRadius().toInt())
+                    setVisible(false, false)
+                    cachedFolderBlurDrawable = this
+                }
+        }
 
     override fun prepareToOpenFolder(folder: Folder) {
         if (!isBlurEnabled()) {
@@ -89,23 +116,35 @@ constructor(
 
         val dragLayer = activityContext.dragLayer
 
-        // Exclude other folders attached to the drag layer to protect against
-        // a possible RenderThread crash
-        val openFolders =
-            (0 until dragLayer.childCount)
-                .mapNotNull { dragLayer.getChildAt(it) as? Folder }
-        openFolders.forEach { it.visibility = View.INVISIBLE }
+        // Exclude other visible folders attached to the drag layer to protect against
+        // a possible RenderThread crash, without allocating when none are open.
+        var openFolders: MutableList<Folder>? = null
+        for (i in 0 until dragLayer.childCount) {
+            val child = dragLayer.getChildAt(i)
+            if (child is Folder && child.visibility == View.VISIBLE) {
+                if (openFolders == null) openFolders = ArrayList(2)
+                openFolders.add(child)
+                child.visibility = View.INVISIBLE
+            }
+        }
 
-        val canvas =
-            workspaceBlurRenderNode.beginRecording(dragLayer.getWidth(), dragLayer.getHeight())
-        dragLayer.draw(canvas)
-        workspaceBlurRenderNode.endRecording()
-        workspaceBlurRenderNode.setPosition(0, 0, dragLayer.getWidth(), dragLayer.getHeight())
-
-        openFolders.forEach { it.visibility = View.VISIBLE; it.invalidate() }
-
-        folderIcon.folderName.visibility = folderNameVisibility
-        folderIcon.setIconVisible(isIconVisible)
+        try {
+            val canvas =
+                workspaceBlurRenderNode.beginRecording(dragLayer.getWidth(), dragLayer.getHeight())
+            try {
+                dragLayer.draw(canvas)
+            } finally {
+                workspaceBlurRenderNode.endRecording()
+            }
+            workspaceBlurRenderNode.setPosition(0, 0, dragLayer.getWidth(), dragLayer.getHeight())
+        } finally {
+            openFolders?.forEach {
+                it.visibility = View.VISIBLE
+                it.invalidate()
+            }
+            folderIcon.folderName.visibility = folderNameVisibility
+            folderIcon.setIconVisible(isIconVisible)
+        }
     }
 
     override fun drawFolderBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
@@ -139,13 +178,17 @@ constructor(
         workspaceBlurRenderNode.setOutline(workspaceBlurRenderNodeOutline)
         workspaceBlurRenderNode.setClipToOutline(true)
 
-        workspaceBlurRenderNode.setRenderEffect(
-            RenderEffect.createBlurEffect(
-                folderBlurRadius,
-                folderBlurRadius,
-                Shader.TileMode.CLAMP
-            )
-        )
+        val radius = effectiveFolderBlurRadius()
+        if (radius != lastFolderBlurRadius || cachedFolderBlurEffect == null) {
+            lastFolderBlurRadius = radius
+            cachedFolderBlurEffect =
+                RenderEffect.createBlurEffect(
+                    radius,
+                    radius,
+                    Shader.TileMode.CLAMP,
+                )
+        }
+        workspaceBlurRenderNode.setRenderEffect(cachedFolderBlurEffect)
         canvas.drawRenderNode(workspaceBlurRenderNode)
     }
 
@@ -153,6 +196,7 @@ constructor(
         val d = folderBlurDrawable ?: return
 
         d.setVisible(true, false)
+        d.setBlurRadius(effectiveFolderBlurRadius().toInt())
         if (pathWrapper != null) {
             pathWrapper.bounds.roundOut(bounds)
             d.bounds = bounds
@@ -205,7 +249,7 @@ constructor(
         val viewRoot = activityContext.dragLayer.viewRootImpl ?: return
         val surface = surfaceDrawable.mutate()
         val blurDrawable = viewRoot.createBackgroundBlurDrawable()?.apply {
-            setBlurRadius(popupBlurRadius)
+            setBlurRadius(effectivePopupBlurRadius())
             getPopupCornerRadii(surface, view).applyTo(this)
             setVisible(true, false)
         } ?: return
@@ -259,5 +303,9 @@ constructor(
         } else {
             ColorUtils.setAlphaComponent(color, (0.60f * 255).toInt())
         }
+    }
+
+    private companion object {
+        const val MAX_CUSTOM_BLUR_RADIUS_PX = 150
     }
 }
