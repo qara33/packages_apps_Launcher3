@@ -40,6 +40,8 @@ class LauncherDepthController(
         blurWorkspaceDepthTargets()
     }
 
+    private var lastAppliedWorkspaceBlurRadius: Int = -1
+
     /** Returns `true` if the workspace should be blurred. This return value is only for tests. */
     @VisibleForTesting
     fun blurWorkspaceDepthTargets(): Boolean {
@@ -53,14 +55,21 @@ class LauncherDepthController(
         val shouldBlurWorkspace =
             stateManager.currentStableState.shouldBlurWorkspace(launcher, targetState)
 
+        val desiredRadius = if (shouldBlurWorkspace && mCurrentBlur > 0) mCurrentBlur else 0
+        if (desiredRadius == lastAppliedWorkspaceBlurRadius) {
+            return shouldBlurWorkspace
+        }
+        lastAppliedWorkspaceBlurRadius = desiredRadius
         val blurEffect =
-            if (shouldBlurWorkspace && mCurrentBlur > 0)
+            if (desiredRadius > 0) {
                 RenderEffect.createBlurEffect(
-                    mCurrentBlur.toFloat(),
-                    mCurrentBlur.toFloat(),
+                    desiredRadius.toFloat(),
+                    desiredRadius.toFloat(),
                     Shader.TileMode.DECAL,
-                ) // If blur is not desired, clear the blur effect from the depth targets.
-            else null
+                )
+            } else {
+                null
+            }
         Log.d(
             TAG,
             "shouldBlurWorkspace: $shouldBlurWorkspace" +

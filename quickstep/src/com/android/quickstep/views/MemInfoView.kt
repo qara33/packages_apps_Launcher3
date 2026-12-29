@@ -28,7 +28,7 @@ import android.widget.TextView
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
-import com.android.launcher3.util.Executors.MODEL_EXECUTOR
+import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 import java.io.BufferedReader
 import java.io.FileReader
 import java.lang.ref.WeakReference
@@ -39,7 +39,7 @@ class MemInfoView(context: Context, attrs: AttributeSet?) : TextView(context, at
     private val activityManager =
         context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
     private val memInfo = ActivityManager.MemoryInfo()
-    private val totalResult: String = formatTotalMemory()
+    @Volatile private var totalResult: String? = null
     private val memInfoText: String = context.resources.getString(R.string.meminfo_text)
 
     @Volatile private var monitorHandler: Handler? = null
@@ -91,12 +91,6 @@ class MemInfoView(context: Context, attrs: AttributeSet?) : TextView(context, at
         super.onDetachedFromWindow()
     }
 
-    private fun formatTotalMemory(): String {
-        activityManager.getMemoryInfo(memInfo)
-        val totalGB = memInfo.totalMem / (1024.0 * 1024.0 * 1024.0)
-        return "${roundToNearestKnownRamSize(totalGB)} GB"
-    }
-
     private fun roundToNearestKnownRamSize(memoryGB: Double): Int {
         val knownSizes = intArrayOf(1, 2, 3, 4, 6, 8, 10, 12, 16, 32, 48, 64)
         if (memoryGB <= 0) return 1
@@ -142,7 +136,7 @@ class MemInfoView(context: Context, attrs: AttributeSet?) : TextView(context, at
 
     private fun startMemoryMonitoring() {
         if (monitorHandler == null) {
-            monitorHandler = MODEL_EXECUTOR.handler
+            monitorHandler = UI_HELPER_EXECUTOR.handler
             monitorHandler?.post(worker)
         }
     }
@@ -160,6 +154,10 @@ class MemInfoView(context: Context, attrs: AttributeSet?) : TextView(context, at
             if (view.monitorHandler == null) return
 
             view.activityManager.getMemoryInfo(view.memInfo)
+            val total = view.totalResult ?: run {
+                val totalGB = view.memInfo.totalMem / (1024.0 * 1024.0 * 1024.0)
+                "${view.roundToNearestKnownRamSize(totalGB)} GB".also { view.totalResult = it }
+            }
             val freeMemory = view.memInfo.availMem
             val zramSize = view.getZramSize()
 
@@ -171,18 +169,22 @@ class MemInfoView(context: Context, attrs: AttributeSet?) : TextView(context, at
                         Locale.getDefault(),
                         view.memInfoText,
                         availResult,
-                        "${view.totalResult} + $zramResult",
+                        "$total + $zramResult",
                     )
                 } else {
                     String.format(
                         Locale.getDefault(),
                         view.memInfoText,
                         availResult,
-                        view.totalResult,
+                        total,
                     )
                 }
 
-            MAIN_EXECUTOR.handler.post { view.text = label }
+            MAIN_EXECUTOR.handler.post {
+                if (view.isAttachedToWindow) {
+                    view.text = label
+                }
+            }
 
             view.monitorHandler?.let {
                 it.removeCallbacks(this)

@@ -586,9 +586,6 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
         if (Gravity.isVertical(mGravity)) {
             setY(dragLayer.getHeight() / 2 - getMeasuredHeight() / 2);
         }
-        if (mBlurBackgroundHelper.isPopupBlurEnabled()) {
-            applyPopupBlurToHierarchy();
-        }
     }
 
     @Override

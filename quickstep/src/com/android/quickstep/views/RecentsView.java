@@ -140,6 +140,7 @@ import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.BuildConfig;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Insettable;
+import com.android.launcher3.LauncherPrefChangeListener;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.MotionEventsUtils;
 import com.android.launcher3.PagedView;
@@ -533,6 +534,12 @@ public abstract class RecentsView<
     protected final CONTAINER_TYPE mContainer;
     private final float mFastFlingVelocity;
     private final int mScrollHapticMinGapMillis;
+    private boolean mRecentsScrollVibrate = true;
+    private final LauncherPrefChangeListener mScrollVibrateListener = key -> {
+        if (LauncherPrefs.RECENTS_SCROLL_VIBRATE.getSharedPrefKey().equals(key)) {
+            mRecentsScrollVibrate = LauncherPrefs.RECENTS_SCROLL_VIBRATE.get(getContext());
+        }
+    };
     private final int mSplitPlaceholderSize;
     private final int mSplitPlaceholderInset;
     private final ClearAllButton mClearAllButton;
@@ -1099,6 +1106,9 @@ public abstract class RecentsView<
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        mRecentsScrollVibrate = LauncherPrefs.RECENTS_SCROLL_VIBRATE.get(getContext());
+        LauncherPrefs.get(getContext()).addListener(
+                mScrollVibrateListener, LauncherPrefs.RECENTS_SCROLL_VIBRATE);
         updateTaskStackListenerState();
         if (!enableLowResThumbnailPreloading()) {
             mRecentsModel.getThumbnailCache().getHighResLoadingState().addCallback(this);
@@ -1122,6 +1132,8 @@ public abstract class RecentsView<
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        LauncherPrefs.get(getContext()).removeListener(
+                mScrollVibrateListener, LauncherPrefs.RECENTS_SCROLL_VIBRATE);
 
         updateTaskStackListenerState();
         if (!enableLowResThumbnailPreloading()) {
@@ -1739,7 +1751,7 @@ public abstract class RecentsView<
     }
 
     private void vibrateForScroll() {
-        if (!LauncherPrefs.RECENTS_SCROLL_VIBRATE.get(getContext())) return;
+        if (!mRecentsScrollVibrate) return;
         long now = SystemClock.uptimeMillis();
         if (now - mScrollLastHapticTimestamp > mScrollHapticMinGapMillis) {
             mScrollLastHapticTimestamp = now;

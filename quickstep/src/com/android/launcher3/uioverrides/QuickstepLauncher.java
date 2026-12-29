@@ -478,12 +478,16 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         PredictionRowView<?> predictionRowView =
                 getAppsView().getFloatingHeaderView().findFixedRowByType(PredictionRowView.class);
         // Pause the prediction row updates until the transition (if it exists) ends.
-        predictionRowView.setPredictionUiUpdatePaused(true);
+        if (predictionRowView != null) {
+            predictionRowView.setPredictionUiUpdatePaused(true);
+        }
         RunnableList result = super.startActivitySafely(v, intent, item);
-        if (result == null) {
-            predictionRowView.setPredictionUiUpdatePaused(false);
-        } else {
-            result.add(() -> predictionRowView.setPredictionUiUpdatePaused(false));
+        if (predictionRowView != null) {
+            if (result == null) {
+                predictionRowView.setPredictionUiUpdatePaused(false);
+            } else {
+                result.add(() -> predictionRowView.setPredictionUiUpdatePaused(false));
+            }
         }
         return result;
     }
@@ -630,11 +634,16 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     public void bindPredictedContainerInfo(PredictedContainerInfo info) {
         super.bindPredictedContainerInfo(info);
         switch (info.id) {
-            case Favorites.CONTAINER_ALL_APPS_PREDICTION:
+            case Favorites.CONTAINER_ALL_APPS_PREDICTION: {
                 mAllAppsPredictions = info;
-                getAppsView().getFloatingHeaderView().findFixedRowByType(
-                        PredictionRowView.class).setPredictedApps(info.getContents());
+                PredictionRowView<?> predictionRowView =
+                        getAppsView().getFloatingHeaderView().findFixedRowByType(
+                                PredictionRowView.class);
+                if (predictionRowView != null) {
+                    predictionRowView.setPredictedApps(info.getContents());
+                }
                 break;
+            }
             case Favorites.CONTAINER_HOTSEAT_PREDICTION:
                 mHotseatPredictionController.setPredictedItems(info);
                 break;
@@ -1660,7 +1669,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         PredictionRowView<?> predictionRowView =
                 getAppsView().getFloatingHeaderView().findFixedRowByType(
                         PredictionRowView.class);
-        predictionRowView.dump(prefix, writer);
+        if (predictionRowView != null) {
+            predictionRowView.dump(prefix, writer);
+        }
     }
 
     @Override

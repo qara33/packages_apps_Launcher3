@@ -72,20 +72,27 @@ constructor(
 
     private fun effectiveFolderBlurRadius(): Float {
         val customPx = LauncherPrefs.DRAWER_BLUR_RADIUS.get(context)
+        val cap = maxCustomBlurRadiusPx()
         return if (customPx > 0) {
-            customPx.coerceAtMost(MAX_CUSTOM_BLUR_RADIUS_PX).toFloat()
+            customPx.coerceAtMost(cap).toFloat()
         } else {
-            folderBlurRadius
+            folderBlurRadius.coerceAtMost(cap.toFloat())
         }
     }
 
     private fun effectivePopupBlurRadius(): Int {
         val customPx = LauncherPrefs.DRAWER_BLUR_RADIUS.get(context)
+        val cap = maxCustomBlurRadiusPx()
         return if (customPx > 0) {
-            customPx.coerceAtMost(MAX_CUSTOM_BLUR_RADIUS_PX)
+            customPx.coerceAtMost(cap)
         } else {
-            popupBlurRadius
+            popupBlurRadius.coerceAtMost(cap)
         }
+    }
+
+    private fun maxCustomBlurRadiusPx(): Int {
+        val resCap = context.resources.getDimensionPixelSize(R.dimen.max_depth_blur_radius_enhanced)
+        return if (resCap > 0) resCap else MAX_CUSTOM_BLUR_RADIUS_PX
     }
 
     private var cachedFolderBlurDrawable: BackgroundBlurDrawable? = null
@@ -104,6 +111,14 @@ constructor(
 
     override fun prepareToOpenFolder(folder: Folder) {
         if (!isBlurEnabled()) {
+            return
+        }
+        // SurfaceFlinger BackgroundBlurDrawable covers folder blur without synchronously
+        // re-recording the full DragLayer into a 1:1 RenderNode on the UI thread.
+        if (folderBlurDrawable != null) {
+            if (workspaceBlurRenderNode.hasDisplayList()) {
+                workspaceBlurRenderNode.discardDisplayList()
+            }
             return
         }
 
@@ -152,8 +167,11 @@ constructor(
             return
         }
 
-        drawCrossWindowBlur(canvas, pathWrapper, view)
-        drawWorkspaceBlur(canvas, pathWrapper?.path, view)
+        if (folderBlurDrawable != null) {
+            drawCrossWindowBlur(canvas, pathWrapper, view)
+        } else {
+            drawWorkspaceBlur(canvas, pathWrapper?.path, view)
+        }
     }
 
     private fun drawWorkspaceBlur(canvas: Canvas, path: Path?, view: View) {

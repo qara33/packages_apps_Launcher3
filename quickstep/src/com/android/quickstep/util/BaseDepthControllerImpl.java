@@ -260,7 +260,7 @@ public class BaseDepthControllerImpl<
         int previousBlur = mCurrentBlur;
         int customBlurPx = LauncherPrefs.DRAWER_BLUR_RADIUS.get(mContainer);
         int effectiveMaxBlur = customBlurPx > 0
-                ? Math.min(customBlurPx, 150)
+                ? Math.min(customBlurPx, mMaxBlurRadius)
                 : mMaxBlurRadius;
         int newBlur = shouldBlur() ? (int) (blurAmount * effectiveMaxBlur) : 0;
         int delta = Math.abs(newBlur - previousBlur);

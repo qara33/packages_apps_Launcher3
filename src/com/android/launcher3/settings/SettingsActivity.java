@@ -27,6 +27,7 @@ import static com.android.launcher3.InvariantDeviceProfile.TYPE_TABLET;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.LauncherApps;
@@ -279,8 +280,13 @@ public class SettingsActivity extends FragmentActivity
                     }
                 } else if (preference instanceof PreferenceGroup childGroup) {
                     // launcher_preferences.xml uses nested PreferenceScreens for sections;
-                    // initialize their children too so visibility and click listeners apply.
-                    initPreferenceGroup(childGroup);
+                    // initialize children for non-empty screens and validate leaf screens
+                    // (like intent-backed preferences) directly.
+                    if (childGroup.getPreferenceCount() > 0) {
+                        initPreferenceGroup(childGroup);
+                    } else if (!initPreference(preference)) {
+                        group.removePreference(preference);
+                    }
                 } else if (!initPreference(preference)) {
                     group.removePreference(preference);
                 }
@@ -391,9 +397,26 @@ public class SettingsActivity extends FragmentActivity
                 case KEY_MINUS_ONE:
                     return launcherApps != null &&
                             launcherApps.isPackageEnabled(SEARCH_PACKAGE, myUserHandle());
-                case KEY_SUGGESTIONS:
-                    return launcherApps != null &&
-                            launcherApps.isPackageEnabled(SUGGESTIONS_PACKAGE, myUserHandle());
+                case KEY_SUGGESTIONS: {
+                    if (launcherApps == null
+                            || !launcherApps.isPackageEnabled(SUGGESTIONS_PACKAGE, myUserHandle())) {
+                        return false;
+                    }
+                    Intent intent = preference.getIntent();
+                    if (intent == null
+                            || intent.resolveActivity(getContext().getPackageManager()) == null) {
+                        return false;
+                    }
+                    preference.setOnPreferenceClickListener(p -> {
+                        try {
+                            startActivity(intent);
+                        } catch (ActivityNotFoundException | SecurityException ignored) {
+                            // Ignore if target settings activity is unavailable.
+                        }
+                        return true;
+                    });
+                    return true;
+                }
                 case KEY_TRUST_APPS:
                     preference.setOnPreferenceClickListener(p -> {
                         LineageUtils.showLockScreen(getActivity(),

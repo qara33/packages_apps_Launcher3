@@ -75,6 +75,7 @@ import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.Flags;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.InsettableFrameLayout;
+import com.android.launcher3.LauncherPrefChangeListener;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
@@ -185,7 +186,15 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     private float[] mBottomSheetCornerRadii;
     private ScrimView mScrimView;
     private int mHeaderColor;
+    private int mDrawerOpacity = 85;
     private int mLastDrawerOpacity = -1;
+    private final LauncherPrefChangeListener mDrawerOpacityListener = key -> {
+        if (LauncherPrefs.DRAWER_OPACITY.getSharedPrefKey().equals(key)) {
+            mDrawerOpacity = Utilities.boundToRange(
+                    LauncherPrefs.DRAWER_OPACITY.get(getContext()), 0, 100);
+            mLastDrawerOpacity = -1;
+        }
+    };
     private int mBottomSheetBackgroundColorBlurFallback;
     private int mBottomSheetBackgroundColorOverBlur;
     private int mTabsProtectionAlpha;
@@ -335,6 +344,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        mDrawerOpacity = Utilities.boundToRange(
+                LauncherPrefs.DRAWER_OPACITY.get(getContext()), 0, 100);
+        LauncherPrefs.get(getContext()).addListener(
+                mDrawerOpacityListener, LauncherPrefs.DRAWER_OPACITY);
         if (isSearchBarFloating()) {
             // Note: for Taskbar this is removed in TaskbarAllAppsController#cleanUpOverlay when the
             // panel is closed. Can't do so in onDetach because we are also a child of drag layer
@@ -348,6 +361,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        LauncherPrefs.get(getContext()).removeListener(
+                mDrawerOpacityListener, LauncherPrefs.DRAWER_OPACITY);
         mActivityContext.removeOnDeviceProfileChangeListener(this);
     }
 
@@ -819,8 +834,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mTabsProtectionAlpha = tabsAlpha;
             invalidateHeader();
         }
-        int opacity = Utilities.boundToRange(
-                LauncherPrefs.DRAWER_OPACITY.get(getContext()), 0, 100);
+        int opacity = mDrawerOpacity;
         if (opacity != mLastDrawerOpacity) {
             mLastDrawerOpacity = opacity;
             getSearchView().setBackgroundResource(R.drawable.bg_all_apps_searchbox);
@@ -852,8 +866,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         int baseColor = isBackgroundBlurEnabled()
                 ? mBottomSheetBackgroundColorOverBlur
                 : mBottomSheetBackgroundColorBlurFallback;
-        int opacity = Utilities.boundToRange(
-                LauncherPrefs.DRAWER_OPACITY.get(getContext()), 0, 100);
+        int opacity = mDrawerOpacity;
         if (opacity >= 100) {
             return baseColor;
         }
