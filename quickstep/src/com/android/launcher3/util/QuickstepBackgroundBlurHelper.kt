@@ -67,6 +67,7 @@ constructor(
     private val workspaceBlurRenderNode = RenderNode("workspaceBlur")
     private val workspaceBlurRenderNodeOutline = Outline()
     private val bounds = Rect()
+    private var activeFolder: Folder? = null
     private var lastFolderBlurRadius: Float = Float.NaN
     private var cachedFolderBlurEffect: RenderEffect? = null
 
@@ -113,6 +114,8 @@ constructor(
         if (!isBlurEnabled()) {
             return
         }
+        activeFolder?.invalidate()
+        activeFolder = folder
         // SurfaceFlinger BackgroundBlurDrawable covers folder blur without synchronously
         // re-recording the full DragLayer into a 1:1 RenderNode on the UI thread.
         if (folderBlurDrawable != null) {
@@ -147,7 +150,7 @@ constructor(
             val canvas =
                 workspaceBlurRenderNode.beginRecording(dragLayer.getWidth(), dragLayer.getHeight())
             try {
-                dragLayer.draw(canvas)
+                dragLayer.drawForBlur(canvas)
             } finally {
                 workspaceBlurRenderNode.endRecording()
             }
@@ -163,7 +166,7 @@ constructor(
     }
 
     override fun drawFolderBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
-        if (!isBlurEnabled()) {
+        if (!isBlurEnabled() || view !== activeFolder) {
             return
         }
 
@@ -226,7 +229,11 @@ constructor(
         d.draw(canvas)
     }
 
-    override fun folderCloseComplete() {
+    override fun folderCloseComplete(folder: Folder) {
+        if (folder !== activeFolder) {
+            return
+        }
+        activeFolder = null
         if (workspaceBlurRenderNode.hasDisplayList()) {
             workspaceBlurRenderNode.discardDisplayList()
         }
