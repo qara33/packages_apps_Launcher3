@@ -38,6 +38,13 @@
             android:title="@string/pref_sleep_gesture_title"
             android:summary="@string/pref_sleep_gesture_summary" />
 
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_wallpaper_zoom"
+            android:persistent="true"
+            android:title="@string/pref_wallpaper_zoom_title"
+            android:summary="@string/pref_wallpaper_zoom_summary" />
+
         <!--
           LAUNCHER_ADD_NEW_APPS_TO_HOME_SCREEN_ENABLED(613)
           LAUNCHER_ADD_NEW_APPS_TO_HOME_SCREEN_DISABLED(614)

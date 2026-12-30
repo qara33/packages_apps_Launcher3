@@ -234,7 +234,8 @@ public class BaseDepthControllerImpl<
         }
 
         if (windowToken != null) {
-            mWallpaperManager.setWallpaperZoomOut(windowToken, wallpaperZoom);
+            boolean zoomEnabled = LauncherPrefs.WALLPAPER_ZOOM_ENABLED.get(mContainer);
+            mWallpaperManager.setWallpaperZoomOut(windowToken, zoomEnabled ? wallpaperZoom : 0f);
         }
 
         if (!BlurUtils.supportsBlursOnWindows()) {

@@ -20,6 +20,10 @@
     <!-- Folder titles -->
     <string name="google_folder_title" translatable="false">Google</string>
 
+    <!-- Wallpaper zoom -->
+    <string name="pref_wallpaper_zoom_title">Wallpaper zoom</string>
+    <string name="pref_wallpaper_zoom_summary">Zoom wallpaper smoothly when opening folders, app drawer, and recents</string>
+
     <!-- Settings -->
 
     <!-- All apps themed icons -->
