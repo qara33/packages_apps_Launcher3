@@ -15,6 +15,9 @@
  */
 package com.android.launcher3.allapps.search;
 
+import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_MASK_ICON;
+
+import android.content.ComponentName;
 import android.text.Editable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
@@ -27,11 +30,17 @@ import android.widget.TextView;
 import android.widget.TextView.OnEditorActionListener;
 
 import com.android.launcher3.ExtendedEditText;
+import com.android.launcher3.Launcher;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
+import com.android.launcher3.lineage.trust.db.TrustDatabaseHelper;
+import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.search.SearchAlgorithm;
 import com.android.launcher3.search.SearchCallback;
 import com.android.launcher3.views.ActivityContext;
+
+import java.util.ArrayList;
 
 /**
  * An interface to a search box that AllApps can command.
@@ -47,6 +56,27 @@ public class AllAppsSearchBarController
     private String[] mTextConversions;
 
     protected SearchAlgorithm<AdapterItem> mSearchAlgorithm;
+
+    private final ArrayList<AdapterItem> mSearchResults = new ArrayList<>();
+    private String mAutoLaunchedQuery;
+
+    private final SearchCallback<AdapterItem> mResultCallback = new SearchCallback<AdapterItem>() {
+        @Override
+        public void onSearchResult(String query, ArrayList<AdapterItem> items) {
+            mCallback.onSearchResult(query, items);
+            mSearchResults.clear();
+            if (items != null) {
+                mSearchResults.addAll(items);
+            }
+            maybeAutoOpenResult(query);
+        }
+
+        @Override
+        public void clearSearchResult() {
+            mSearchResults.clear();
+            mCallback.clearSearchResult();
+        }
+    };
 
     public void setVisibility(int visibility) {
         mInput.setVisibility(visibility);
@@ -97,12 +127,15 @@ public class AllAppsSearchBarController
     @Override
     public void afterTextChanged(final Editable s) {
         mQuery = s.toString();
+        if (mAutoLaunchedQuery != null && !mQuery.equalsIgnoreCase(mAutoLaunchedQuery)) {
+            mAutoLaunchedQuery = null;
+        }
         if (mQuery.isEmpty()) {
             mSearchAlgorithm.cancel(true);
             mCallback.clearSearchResult();
         } else {
             mSearchAlgorithm.cancel(false);
-            mSearchAlgorithm.doSearch(mQuery, mTextConversions, mCallback);
+            mSearchAlgorithm.doSearch(mQuery, mTextConversions, mResultCallback);
         }
     }
 
@@ -112,12 +145,11 @@ public class AllAppsSearchBarController
         }
         // If play store continues auto updating an app, we want to show partial result.
         mSearchAlgorithm.cancel(false);
-        mSearchAlgorithm.doSearch(mQuery, mCallback);
+        mSearchAlgorithm.doSearch(mQuery, mResultCallback);
     }
 
     @Override
     public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
-
         if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_GO || (
                 actionId == EditorInfo.IME_NULL && event != null
                         && event.getAction() == KeyEvent.ACTION_DOWN)) {
@@ -126,10 +158,58 @@ public class AllAppsSearchBarController
             } else {
                 Log.i(TAG, "User tapped ime search button");
             }
-            // selectFocusedView should return SearchTargetEvent that is passed onto onClick
-            return mLauncher.getAppsView().getMainAdapterProvider().launchHighlightedItem();
+            if (!isAutoOpenEnabled()) {
+                return false;
+            }
+            ArrayList<AdapterItem> launchable = getLaunchableResults();
+            return !launchable.isEmpty() && launchResult(launchable.get(0));
         }
         return false;
+    }
+
+    private boolean isAutoOpenEnabled() {
+        return LauncherPrefs.DRAWER_AUTO_OPEN.get(mLauncher.asContext());
+    }
+
+    /** Returns search result items that represent launchable apps, in ranked order. */
+    private ArrayList<AdapterItem> getLaunchableResults() {
+        ArrayList<AdapterItem> launchable = new ArrayList<>();
+        for (AdapterItem item : mSearchResults) {
+            if ((item.viewType & VIEW_TYPE_MASK_ICON) != 0
+                    && item.itemInfo != null && item.itemInfo.getIntent() != null) {
+                launchable.add(item);
+            }
+        }
+        return launchable;
+    }
+
+    /** Launches the only matching app as soon as the results narrow down to it. */
+    private void maybeAutoOpenResult(String query) {
+        if (!isAutoOpenEnabled() || TextUtils.isEmpty(query)
+                || query.equalsIgnoreCase(mAutoLaunchedQuery)
+                || !query.equalsIgnoreCase(mQuery)) {
+            return;
+        }
+        ArrayList<AdapterItem> launchable = getLaunchableResults();
+        if (launchable.size() == 1) {
+            launchResult(launchable.get(0));
+            mAutoLaunchedQuery = query;
+        }
+    }
+
+    private boolean launchResult(AdapterItem item) {
+        ItemInfo info = item.itemInfo;
+        if (info == null || info.getIntent() == null) {
+            return false;
+        }
+        reset();
+        ComponentName cn = info.getTargetComponent();
+        if (mLauncher instanceof Launcher launcher && cn != null && TrustDatabaseHelper
+                .getInstance(launcher).isPackageProtected(cn.getPackageName())) {
+            launcher.startActivitySafelyAuth(null, info.getIntent(), info);
+            return true;
+        }
+        return mLauncher.startActivitySafely(null, info.getIntent(), info) != null;
     }
 
     @Override
@@ -147,6 +227,8 @@ public class AllAppsSearchBarController
      * Resets the search bar state.
      */
     public void reset() {
+        mSearchResults.clear();
+        mAutoLaunchedQuery = null;
         mCallback.clearSearchResult();
         mInput.reset();
         mInput.clearFocus();

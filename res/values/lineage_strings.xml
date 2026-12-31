@@ -61,6 +61,10 @@
     <string name="drawer_open_keyboard_title">Swipe to start search</string>
     <string name="drawer_open_keyboard_summary">Open keyboard whenever app drawer becomes visible</string>
 
+    <!-- Auto open search result -->
+    <string name="drawer_auto_open_title">Auto open search result</string>
+    <string name="drawer_auto_open_summary">Launch top match on Enter, or immediately when only one app matches</string>
+
     <!-- Settings title to show Google Now at -1 screen on launcher. [CHAR LIMIT=50] -->
     <string name="title_show_google_app">Show Google app</string>
     <!-- Settings message explaining when the -1 screen is available on an LTR device. [CHAR LIMIT=100] -->

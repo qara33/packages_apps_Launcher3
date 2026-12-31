@@ -262,6 +262,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
             }
 
         @JvmField val ALLAPPS_THEMED_ICONS = backedUpItem("pref_allapps_themed_icons", false)
+        @JvmField val DRAWER_AUTO_OPEN = backedUpItem("pref_drawer_auto_open", true)
         @JvmField val DRAWER_BLUR_RADIUS = backedUpItem("pref_drawer_blur_radius", 0)
         @JvmField val DRAWER_OPACITY = backedUpItem("pref_drawer_opacity", 85)
         @JvmField val DRAWER_OPEN_KEYBOARD = backedUpItem("pref_drawer_open_keyboard", false)
